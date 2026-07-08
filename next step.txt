@@ -1,0 +1,101 @@
+🚀 СЛЕДУЮЩИЙ ЭТАП: Развертывание, Тестирование и Сборка Зависимостей
+Мы полностью завершили создание кодовой базы ИИ-платформы. Переходим к этапу развертывания проекта в целевой операционной среде (локальный ПК или Linux VPS/VDS сервер).
+
+Шаг 1: Подготовка окружения на сервере
+Для работы нейросетевого движка insightface и библиотеки компьютерного зрения opencv в системе должны быть установлены базовые компиляторы и графические библиотеки:
+
+Bash
+# Обновление пакетов Ubuntu/Debian
+sudo apt update && sudo apt upgrade -y
+
+# Установка системных библиотек для работы OpenCV и сборки C++ расширений (необходимы для insightface)
+sudo apt install -y build-essential cmake libgl1-mesa-glx libglib2.0-0 libgomp1 python3-dev python3-pip
+Шаг 2: Развертывание кодовой структуры
+Перенесите файлы проекта на сервер. Структура должна выглядеть следующим образом:
+
+Plaintext
+identity_ai/
+├── data/
+├── face/
+│   └── face_engine.py
+├── handlers/
+│   ├── common.py
+│   ├── gallery.py
+│   ├── generation.py
+│   └── registration.py
+├── keyboards/
+│   └── main_keyboards.py
+├── queue_manager/
+│   └── task_queue.py
+├── repositories/
+│   └── user_repository.py
+├── services/
+│   ├── generation_orchestrator.py
+│   ├── image_base.py
+│   ├── llm_service.py
+│   ├── photo_service.py
+│   ├── provider_pollinations.py
+│   └── user_service.py
+├── states/
+│   ├── generation_states.py
+│   └── registration_states.py
+├── utils/
+│   └── image_utils.py
+├── .env
+├── bot.py
+├── config.py
+├── database.py
+├── logger.py
+└── requirements.txt
+Установите все зависимости одной командой:
+
+Bash
+pip install -r requirements.txt
+Шаг 3: Размещение Весов Нейросетей (Критически важно!)
+Движок FaceEngine инициализирует предобученные модели. Вам необходимо скачать файл весов подмены лиц и положить его в папку models/:
+
+Скачайте модель Face Swap: inswapper_128.onnx (официальная модель InsightFace).
+
+Поместите скачанный файл по пути: models/inswapper_128.onnx.
+
+При первом запуске детекторы лиц (buffalo_l) скачаются автоматически в директорию models/ средствами самого пакета InsightFace.
+
+Шаг 4: Демонизация (Настройка автозапуска через Systemd)
+Чтобы бот работал непрерывно 24/7 и автоматически перезапускался при падении сервера, создайте системную службу.
+
+Создайте файл конфигурации службы:
+
+Bash
+sudo nano /etc/systemd/system/identity_bot.service
+Вставьте следующее содержимое (изменив пути под ваш сервер):
+
+Ini, TOML
+[Unit]
+Description=Identity AI Telegram Bot Daemon
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/root/identity_ai
+ExecStart=/usr/bin/python3 bot.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+Активируйте и запустите демона:
+
+Bash
+# Перезагрузка конфигурации systemd
+sudo systemctl daemon-reload
+
+# Включение службы в автозагрузку при старте сервера
+sudo systemctl enable identity_bot.service
+
+# Запуск ИИ-платформы
+sudo systemctl start identity_bot.service
+
+# Просмотр логов в реальном времени для валидации работы
+sudo journalctl -u identity_bot.service -f -n 50
+Система полностью готова к обработке трафика, биометрическому анализу лиц пользователей, оптимизации текстовых промптов через LLM Gemini и генерации уникальных аватаров!
