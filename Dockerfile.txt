@@ -1,0 +1,24 @@
+FROM python:3.11-slim
+
+# Установка системных зависимостей для сборки C++ модулей, CMake и библиотек OpenCV
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    cmake \
+    libgl1-mesa-glx \
+    libglib2.0-0 \
+    libgomp1 \
+    python3-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+# Кэширование слоя зависимостей Pip
+COPY requirements.txt .
+RUN pip install --no-cache-dir --upgrade pip && \
+    pip install --no-cache-dir -r requirements.txt
+
+# Копирование исходного кода платформы
+COPY . .
+
+# Команда запуска главной точки входа
+CMD ["python", "bot.py"]

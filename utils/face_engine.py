@@ -12,6 +12,7 @@ from insightface.app import FaceAnalysis
 from config import settings
 from logger import logger
 from utils.image_utils import ImageQualityAnalyzer
+from utils.pose_utils import extract_face_pose
 
 @dataclass
 class FaceMetric:
@@ -38,13 +39,19 @@ class FaceEngine:
         """Публичный доступ к инициализированному движку InsightFace."""
         return self._lazy_init()
 
+    def _insightface_root(self) -> str:
+        """InsightFace сам добавляет подпапку models/ — root = DATA_ROOT."""
+        return settings.DATA_ROOT
+
     def _lazy_init(self) -> FaceAnalysis:
         """Потокобезопасная ленивая инициализация нейросетевых моделей."""
         if self._app is None:
             logger.info("Загрузка нейросетевых моделей InsightFace в память...")
-            # Используем встроенный buffalo_l (детектор RetinaFace + рекогнайзер ArcFace)
-            app = FaceAnalysis(name='buffalo_l', root=settings.MODELS_PATH, allowed_modules=['detection', 'recognition'])
-            # Предоставляем CPU-контекст. Для GPU замените на providers=['CUDAExecutionProvider']
+            app = FaceAnalysis(
+                name="buffalo_l",
+                root=self._insightface_root(),
+                providers=["CPUExecutionProvider"],
+            )
             app.prepare(ctx_id=0, det_size=(640, 640))
             self._app = app
             logger.info("Модели InsightFace успешно загружены.")
@@ -87,14 +94,16 @@ class FaceEngine:
 
             face = faces[0]
 
-            # 3. Валидация геометрии положения головы (Pose Angle Validation)
-            # face.pose содержит [yaw, pitch, roll]
-            yaw, pitch, roll = face.pose
-            
-            if abs(yaw) > 35.0:
-                return False, "Голова слишком сильно повернута в сторону. Посмотрите прямо в камеру.", None
-            if abs(pitch) > 25.0:
-                return False, "Голова слишком сильно наклонена вверх или вниз. Держите камеру на уровне глаз.", None
+            if face.normed_embedding is None:
+                return False, "Не удалось построить биометрический профиль лица.", None
+
+            yaw, pitch, roll = extract_face_pose(face)
+
+            if face.pose is not None:
+                if abs(yaw) > 35.0:
+                    return False, "Голова слишком сильно повернута в сторону. Посмотрите прямо в камеру.", None
+                if abs(pitch) > 25.0:
+                    return False, "Голова слишком сильно наклонена вверх или вниз. Держите камеру на уровне глаз.", None
 
             # 4. Проверка масштаба лица в кадре
             bbox = face.bbox.astype(int).tolist() # [x1, y1, x2, y2]
